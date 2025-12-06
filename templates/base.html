@@ -1,0 +1,237 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Spotly{% endblock %}</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+
+    <style>
+        /* ------------------- GLOBAL ------------------- */
+        body {
+            background: #0f0f15;
+            color: #eee;
+            font-family: "Poppins", sans-serif;
+            transition: 0.3s;
+        }
+
+        body.light-mode {
+            background: #f5f5f5;
+            color: #111;
+        }
+
+        /* ------------------- SIDEBAR ------------------- */
+        .sidebar {
+            width: 260px;
+            height: 100vh;
+            position: fixed;
+            padding: 25px;
+            background: #12121c;
+            border-right: 2px solid rgba(0,255,255,0.3);
+            transition: 0.3s;
+        }
+
+        body.light-mode .sidebar {
+            background: #fff;
+            border-right: 2px solid #00eaff;
+        }
+
+        .sidebar h4 {
+            text-align: center;
+            font-weight: 700;
+            margin-bottom: 25px;
+            color: #00eaff;
+        }
+
+        .nav-link {
+            color: #cfcfcf;
+            padding: 12px 14px;
+            border-radius: 8px;
+            transition: 0.25s;
+            font-weight: 500;
+        }
+
+        .nav-link:hover {
+            background: rgba(0,255,255,0.08);
+            color: #00eaff;
+        }
+
+        .nav-link.active {
+            background: rgba(0,255,255,0.15);
+            color: #00eaff;
+            border-left: 4px solid #00eaff;
+            padding-left: 20px;
+        }
+
+        .nav-link i {
+            margin-right: 12px;
+        }
+
+        /* ------------------- BOTTOM FOOTER ------------------- */
+        .sidebar-footer {
+            position: absolute;
+            bottom: 25px;
+            left: 25px;
+            right: 25px;
+        }
+
+        .footer-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .username {
+            color: #00eaff;
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .footer-flex a.logout-icon {
+            color: #ff4d4d;
+            font-size: 22px;
+            transition: 0.3s;
+        }
+
+        .footer-flex a.logout-icon:hover {
+            color: #ff9999;
+        }
+
+        /* Login + Register buttons */
+        .auth-buttons {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .auth-buttons a {
+            width: 50%;
+            text-align: center;
+            padding: 8px 0;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 6px;
+        }
+
+        .auth-login {
+            background: #00eaff;
+            color: #000 !important;
+        }
+
+        .auth-register {
+            background: #00c853;
+            color: #fff !important;
+        }
+
+        /* ------------------- MAIN CONTENT ------------------- */
+        .main-content {
+            margin-left: 280px;
+            padding: 40px;
+        }
+
+        /* ------------------- GLASS BOX ------------------- */
+        .glass-box {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(0,255,255,0.3);
+            padding: 30px;
+            border-radius: 15px;
+        }
+
+        /* ------------------- THEME TOGGLE ------------------- */
+        .toggle-container {
+            position: absolute;
+            right: 35px;
+            top: 20px;
+            cursor: pointer;
+        }
+
+        .toggle-switch {
+            width: 55px;
+            height: 28px;
+            background: rgba(0,255,255,0.2);
+            border: 1px solid rgba(0,255,255,0.5);
+            border-radius: 20px;
+            position: relative;
+            transition: 0.3s;
+        }
+
+        .toggle-circle {
+            width: 22px;
+            height: 22px;
+            background: #00eaff;
+            border-radius: 50%;
+            position: absolute;
+            top: 3px;
+            left: 4px;
+            transition: 0.3s;
+        }
+
+        body.light-mode .toggle-switch {
+            background: #ddd;
+            border-color: #aaa;
+        }
+
+        body.light-mode .toggle-circle {
+            background: #333;
+            left: 30px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h4><i class="bi bi-lightning-charge-fill"></i> Spotly</h4>
+
+        <ul class="nav flex-column">
+            <li><a class="nav-link {% if request.path == '/' %}active{% endif %}" href="/"><i class="bi bi-house-fill"></i> Home</a></li>
+            <li><a class="nav-link {% if '/map' in request.path %}active{% endif %}" href="{% url 'map_view' %}"><i class="bi bi-map"></i> Map View</a></li>
+            <li><a class="nav-link {% if '/add' in request.path %}active{% endif %}" href="{% url 'add_place' %}"><i class="bi bi-plus-circle"></i> Add Place</a></li>
+            <li><a class="nav-link {% if '/near' in request.path %}active{% endif %}" href="{% url 'nearby_places' %}"><i class="bi bi-geo"></i> Nearby Places</a></li>
+            <li><a class="nav-link {% if '/about' in request.path %}active{% endif %}" href="{% url 'about' %}"><i class="bi bi-info-circle"></i> About</a></li>
+
+            {% if user.is_authenticated %}
+                <li class="mt-3">
+                    <a href="{% url 'my_places' %}" class="btn btn-primary w-100 text-start {% if '/my-places' in request.path %}active{% endif %}">
+                        <i class="bi bi-house-door"></i> My Place
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+
+        <div class="sidebar-footer">
+
+            {% if user.is_authenticated %}
+                
+                <div class="footer-flex">
+                    <span class="username"><i class="bi bi-person-circle"></i> {{ user.username }}</span>
+                    <a href="{% url 'logout' %}" class="logout-icon"><i class="bi bi-box-arrow-right"></i></a>
+                </div>
+
+            {% else %}
+                
+                <div class="auth-buttons">
+                    <a href="{% url 'login' %}" class="auth-login">Login</a>
+                    <a href="{% url 'register' %}" class="auth-register">Register</a>
+                </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    
+
+   
+    <div class="main-content">
+        <div class="glass-box">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    
+
+</body>
+</html>

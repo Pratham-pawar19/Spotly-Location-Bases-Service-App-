@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+    <h2>Nearby Places Finder</h2>
+    <p>Click on the map to set your location, then choose a radius.</p>
+
+    <div class="row">
+        <div class="col-md-4">
+            <form id="nearbyForm" method="POST">
+                {% csrf_token %}
+                <label>Your Latitude</label>
+                <input type="text" id="latitude" name="latitude" class="form-control" readonly>
+
+                <label class="mt-2">Your Longitude</label>
+                <input type="text" id="longitude" name="longitude" class="form-control" readonly>
+
+                <label class="mt-2">Radius (km)</label>
+                <select name="radius" class="form-control">
+                    <option value="1">1 km</option>
+                    <option value="2">2 km</option>
+                    <option value="5">5 km</option>
+                    <option value="10">10 km</option>
+                </select>
+
+                <button class="btn btn-primary mt-3">Search Nearby</button>
+            </form>
+
+            <hr>
+            <h4>Results</h4>
+            <ul id="results"></ul>
+        </div>
+
+        <div class="col-md-8">
+            <div id="map" style="height: 500px; border-radius: 10px;"></div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+    let map = L.map('map').setView([19.0760, 72.8777], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    let userMarker;
+
+    // Set location on map click
+    map.on('click', function(e) {
+        let lat = e.latlng.lat;
+        let lng = e.latlng.lng;
+
+        document.getElementById("latitude").value = lat;
+        document.getElementById("longitude").value = lng;
+
+        if (userMarker) map.removeLayer(userMarker);
+
+        userMarker = L.marker([lat, lng]).addTo(map)
+            .bindPopup("Your Location")
+            .openPopup();
+    });
+
+    // AJAX nearby search
+    document.getElementById("nearbyForm").onsubmit = async function(e) {
+        e.preventDefault();
+
+        let formData = new FormData(this);
+
+        const response = await fetch("", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        document.getElementById("results").innerHTML = "";
+        
+        data.places.forEach(p => {
+            // Add list result
+            document.getElementById("results").innerHTML += `
+                <li><b>${p.name}</b> (${p.category})</li>
+            `;
+
+            // Add marker
+            L.marker([p.lat, p.lng]).addTo(map)
+                .bindPopup(`<b>${p.name}</b><br>${p.description}`);
+        });
+    }
+</script>
+
+{% endblock %}

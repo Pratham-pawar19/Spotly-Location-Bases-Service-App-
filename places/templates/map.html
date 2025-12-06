@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<div class="container mt-4">
+    <h2>Explore All Locations</h2>
+
+    <!-- Buttons -->
+    <button id="locateBtn" class="btn btn-primary mb-3">📍 Find My Location</button>
+    <button id="heatBtn" class="btn btn-danger mb-3">🔥 Toggle Heatmap</button>
+
+    <!-- Routing Button -->
+    <button id="routeBtn" class="btn btn-success mb-3">🧭 Get Directions</button>
+
+    <!-- Search Bar -->
+    <input type="text" id="searchBar" class="form-control mb-3"
+           placeholder="🔍 Search by name (e.g., Hospital, Park, Shop)"
+           style="max-width: 300px;">
+
+    <!-- Category Filter -->
+    <select id="categoryFilter" class="form-select mb-3" style="max-width: 250px;">
+        <option value="">All Categories</option>
+        <option value="Restaurant">Restaurant</option>
+        <option value="Hospital">Hospital</option>
+        <option value="Park">Park</option>
+        <option value="Shop">Shop</option>
+        <option value="ATM">ATM</option>
+    </select>
+
+    <!-- Map -->
+    <div id="map" style="height: 500px; border-radius: 10px;"></div>
+</div>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+<script>
+    // ---------------------------------------
+    // LOAD GEOJSON FROM DJANGO
+    // ---------------------------------------
+    const places = JSON.parse('{{ geojson|escapejs }}');
+    let selectedLat = null;
+    let selectedLng = null;
+
+    // ---------------------------------------
+    // INITIALIZE MAP
+    // ---------------------------------------
+    let map = L.map('map').setView([19.0760, 72.8777], 12);
+    let userMarker;
+    let routeLayer;
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 20,
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // ---------------------------------------
+    // AUTO-DETECT USER LOCATION
+    // ---------------------------------------
+    let userLat = null;
+    let userLng = null;
+
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            userLat = pos.coords.latitude;
+            userLng = pos.coords.longitude;
+            map.setView([userLat, userLng], 15);
+
+            userMarker = L.marker([userLat, userLng], { title: "You are here" })
+                .addTo(map)
+                .bindPopup("<b>You are here</b>")
+                .openPopup();
+        }
+    );
+
+    // ---------------------------------------
+    // PLOT ALL POINTS FROM GEOJSON + SAVE CLICKED PLACE
+    // ---------------------------------------
+    let geoLayer = L.geoJSON(places, {
+        onEachFeature: function (feature, layer) {
+            const p = feature.properties;
+            const coords = feature.geometry.coordinates;
+            const lng = coords[0];
+            const lat = coords[1];
+
+            layer.bindPopup(
+                `<b>${p.name}</b><br>
+                 Category: ${p.category}<br>
+                 ${p.description}`
+            );
+
+            // Save route destination when marker clicked
+            layer.on("click", () => {
+                selectedLat = lat;
+                selectedLng = lng;
+                alert("✔ Destination selected! Now click 'Get Directions'");
+            });
+        }
+    }).addTo(map);
+
+    if (geoLayer.getBounds().isValid()) {
+        map.fitBounds(geoLayer.getBounds(), { padding: [50, 50] });
+    }
+
+    // ---------------------------------------
+    // ROUTING USING OSRM
+    // ---------------------------------------
+    document.getElementById("routeBtn").addEventListener("click", () => {
+
+        if (!userLat || !userLng) {
+            alert("⚠ User location not detected!");
+            return;
+        }
+        if (!selectedLat || !selectedLng) {
+            alert("⚠ Click a marker first to select destination!");
+            return;
+        }
+
+        const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${selectedLng},${selectedLat}?overview=full&geometries=geojson`;
+
+        fetch(url)
+            .then(res => res.json())
+            .then(data => {
+
+                if (routeLayer) map.removeLayer(routeLayer);
+
+                const route = data.routes[0].geometry;
+
+                routeLayer = L.geoJSON(route, {
+                    style: { color: "blue", weight: 5 }
+                }).addTo(map);
+
+                map.fitBounds(routeLayer.getBounds());
+            })
+            .catch(() => alert("OSRM Routing API error"));
+    });
+
+    // ---------------------------------------
+    // LOCATE ME BUTTON
+    // ---------------------------------------
+    document.getElementById("locateBtn").addEventListener("click", () => {
+        navigator.geolocation.getCurrentPosition(
+            pos => {
+                userLat = pos.coords.latitude;
+                userLng = pos.coords.longitude;
+
+                map.setView([userLat, userLng], 15);
+
+                if (userMarker) map.removeLayer(userMarker);
+
+                userMarker = L.marker([userLat, userLng]).addTo(map)
+                    .bindPopup("You are here")
+                    .openPopup();
+            }
+        );
+    });
+
+    // ---------------------------------------
+    // SEARCH + FILTER FEATURE
+    // ---------------------------------------
+    function applyFilters() {
+        const keyword = document.getElementById("searchBar").value.toLowerCase();
+        const selectedCategory = document.getElementById("categoryFilter").value;
+
+        map.eachLayer(layer => {
+            if (layer instanceof L.Marker && layer !== userMarker) {
+                map.removeLayer(layer);
+            }
+        });
+
+        L.geoJSON(places, {
+            filter: f =>
+                f.properties.name.toLowerCase().includes(keyword) &&
+                (!selectedCategory || f.properties.category === selectedCategory),
+
+            onEachFeature: function (feature, layer) {
+                const p = feature.properties;
+                const coords = feature.geometry.coordinates;
+                const lng = coords[0];
+                const lat = coords[1];
+
+                layer.bindPopup(
+                    `<b>${p.name}</b><br>
+                     Category: ${p.category}<br>
+                     ${p.description}`
+                );
+
+                layer.on("click", () => {
+                    selectedLat = lat;
+                    selectedLng = lng;
+                    alert("✔ Destination selected!");
+                });
+            }
+        }).addTo(map);
+    }
+
+    document.getElementById("categoryFilter").addEventListener("change", applyFilters);
+    document.getElementById("searchBar").addEventListener("keyup", applyFilters);
+
+    // ---------------------------------------
+    // HEATMAP
+    // ---------------------------------------
+    let heatLayer;
+    let heatVisible = false;
+
+    function getHeatPoints() {
+        return places.features.map(f => {
+            const [lng, lat] = f.geometry.coordinates;
+            return [lat, lng, 0.5];
+        });
+    }
+
+    document.getElementById("heatBtn").addEventListener("click", function () {
+        if (!heatVisible) {
+            if (!heatLayer) {
+                heatLayer = L.heatLayer(getHeatPoints(), { radius: 30, blur: 20 });
+            }
+            heatLayer.addTo(map);
+            heatVisible = true;
+            this.innerText = "❌ Hide Heatmap";
+        } else {
+            map.removeLayer(heatLayer);
+            heatVisible = false;
+            this.innerText = "🔥 Toggle Heatmap";
+        }
+    });
+
+</script>
+
+{% endblock %}
